@@ -17,7 +17,7 @@ Evens out loudness that drifts over time, similar in spirit to ffmpeg's `dynaudn
 
 - **How it works:** it brings each frame's peak to the target, with the gain capped at Max Gain. The gain changes smoothly from frame to frame.
 - **No overshoot:** before smoothing, each frame takes the lowest gain needed by nearby frames, so no sample goes over the target.
-- **Smoothing:** binomial weights, which approximate a Gaussian with very little code. The control counts frames on each side, and 0 means no smoothing.
+- **Smoothing:** how many frames on each side the smoothing averages over; 0 means no smoothing. The weights are binomial and approximate a Gaussian. A long enough row of Pascal's triangle is chosen and its middle kept, so the bell curve fills the window to about ±3 standard deviations, as usual for Gaussian smoothing.
 - **Controls:** Frame Length, Smoothing, Target Peak, Max Gain.
 
 ## Peak Compressor

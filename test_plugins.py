@@ -166,6 +166,14 @@ class TestDynamicNormalizer(unittest.TestCase):
 		varOut = self.plugin.windowFilter(varImpulse, 9, 2, 'binomial')
 		np.testing.assert_allclose(varOut[2:7], [1, 4, 6, 4, 1])
 
+	def test_windowFilter_truncated_binomial_weights(self):
+		"""Smoothing 10 uses the middle 21 values of row 44 (m = 22) of Pascal's triangle."""
+		varImpulse = [0.0] * 41
+		varImpulse[20] = 1.0
+		varOut = self.plugin.windowFilter(varImpulse, 41, 10, 'binomial')
+		varExpected = [math.comb(44, 22 + varD) for varD in range(-10, 11)]
+		np.testing.assert_allclose(varOut[10:31], np.array(varExpected) / sum(varExpected), rtol=1e-12)
+
 	def test_windowFilter_half_zero_changes_nothing(self):
 		varIn = [3.0, 1.0, 4.0, 1.0, 5.0]
 		self.assertEqual(self.plugin.windowFilter(varIn, 5, 0, 'binomial'), varIn)

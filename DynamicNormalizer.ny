@@ -5,7 +5,7 @@
 ;author "Adrium"
 
 ;control controlFrameLen "Frame Length" real "(ms)" 500.0 50.0 2000.0
-;control controlSmooth "Smoothing" int "(frames each side)" 20 0 50
+;control controlSmooth "Smoothing" int "(frames each side)" 10 0 50
 ;control controlPeak "Target Peak" real "(dB)" -0.5 -12.0 0.0
 ;control controlMaxGain "Max Gain" real "(dB)" 20.0 0.0 40.0
 
@@ -40,12 +40,16 @@
 
 ;; Sliding window over +/- paramHalf frames:
 ;; 'min      = smallest value,
-;; 'binomial = weighted average with binomial weights C(n, k), n = 2 * paramHalf
-;;             (a close approximation of a Gaussian, exactly 0 beyond the window).
+;; 'binomial = weighted average with binomial weights C(2m, m + d), d = -paramHalf .. paramHalf:
+;;             the middle of row 2m of Pascal's triangle, a close approximation of a
+;;             Gaussian with sigma = sqrt(m / 2), exactly 0 beyond the window.
+;;             m = max(paramHalf, round(2 * paramHalf^2 / 9)) makes the window hold
+;;             about +/- 3 sigma (sigma about paramHalf / 3), as usual for Gaussian
+;;             smoothing. For paramHalf <= 4, m = paramHalf: the whole row 2 * paramHalf.
 ;; Near the edges the window shrinks to the frames that exist, and the
 ;; weighted sum is divided by the weights actually used.
 (defun windowFilter (paramIn paramNum paramHalf paramMode)
-	(let ((varN (* 2 paramHalf))
+	(let ((varM (max paramHalf (round (/ (* 2.0 paramHalf paramHalf) 9.0))))
 			(varWeights (make-array (1+ (* 2 paramHalf))))
 			(varOut (make-array paramNum))
 			(varLo 0)
@@ -53,11 +57,13 @@
 			(varAcc 0.0)
 			(varWeight 0.0)
 			(varWeightSum 0.0))
-		;; binomial weights from each previous one: w[k+1] = w[k] * (n - k) / (k + 1)
-		(setf (aref varWeights 0) 1.0)
-		(dotimes (varK varN)
-			(setf (aref varWeights (1+ varK))
-				(/ (* (aref varWeights varK) (- varN varK)) (float (1+ varK)))))
+		;; binomial weights outward from the centre (= 1), mirrored to both sides:
+		;; w[d+1] = w[d] * (m - d) / (m + d + 1); no factorials, so no overflow
+		(setf (aref varWeights paramHalf) 1.0)
+		(dotimes (varD paramHalf)
+			(setf (aref varWeights (+ paramHalf varD 1))
+				(/ (* (aref varWeights (+ paramHalf varD)) (- varM varD)) (float (+ varM varD 1))))
+			(setf (aref varWeights (- paramHalf varD 1)) (aref varWeights (+ paramHalf varD 1))))
 		(dotimes (varI paramNum varOut)
 			(setf varLo (max 0 (- varI paramHalf)))
 			(setf varHi (min (1- paramNum) (+ varI paramHalf)))

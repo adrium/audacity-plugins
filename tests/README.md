@@ -13,7 +13,7 @@ Six test files for checking the plugins in real Audacity, three per plugin. They
 
 **DN1_loud_last_20ms.wav: a short, loud final frame.** Select everything (Ctrl+A).
 - **Settings:** Frame Length 500 ms, Smoothing 20 frames each side, Target Peak −0.5 dB, Max Gain 20 dB.
-- **Expected:** the whole file peaks at **−0.5 dB**, including the loud last 20 ms. The quiet part only rises to about −37.5 dB, because the smoothing reaches about 10 s each way and so sees the loud tail.
+- **Expected:** the whole file peaks at **−0.5 dB**, including the loud last 20 ms. The quiet part only rises to about −37.5 dB, because with Smoothing 20 a loud frame fully lowers the gain up to 21 frames (10.5 s) away, which covers the whole file.
 - **Watch for:** if the end jumps to about **+17 dB**, the last frame isn't being measured.
 
 **DN2_stereo_level_steps.wav: target, max gain, stereo link.** Select everything. Five 6-second steps; the right channel is 6 dB quieter than the left and at a different pitch.

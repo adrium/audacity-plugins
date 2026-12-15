@@ -12,7 +12,7 @@ import pyquist
 
 # Controls (set by Audacity's dialog)
 controlFrameLen = 500.0  # ms
-controlSmooth = 20       # frames on each side of the centre frame, 0 .. 50 (0 = no smoothing)
+controlSmooth = 10       # frames on each side of the centre frame, 0 .. 50 (0 = no smoothing)
 controlPeak = -0.5       # dB
 controlMaxGain = 20.0    # dB
 
@@ -45,15 +45,22 @@ def getFrameGains(paramSig, paramT0, paramSR, paramFrameSamps, paramNumFrames, p
 def windowFilter(paramIn, paramNum, paramHalf, paramMode):
 	"""Sliding window over +/- paramHalf frames:
 	'min'      = smallest value,
-	'binomial' = weighted average with binomial weights C(n, k), n = 2 * paramHalf
-	             (a close approximation of a Gaussian, exactly 0 beyond the window).
+	'binomial' = weighted average with binomial weights C(2m, m + d), d = -paramHalf .. paramHalf:
+	             the middle of row 2m of Pascal's triangle, a close approximation of a
+	             Gaussian with sigma = sqrt(m / 2), exactly 0 beyond the window.
+	             m = max(paramHalf, round(2 * paramHalf**2 / 9)) makes the window hold
+	             about +/- 3 sigma (sigma about paramHalf / 3), as usual for Gaussian
+	             smoothing. For paramHalf <= 4, m = paramHalf: the whole row 2 * paramHalf.
 	Near the edges the window shrinks to the frames that exist, and the
 	weighted sum is divided by the weights actually used."""
-	# Binomial weights from each previous one: w[k+1] = w[k] * (n - k) / (k + 1)
-	varN = 2 * paramHalf
-	varWeights = [1.0]
-	for varK in range(varN):
-		varWeights.append(varWeights[varK] * (varN - varK) / (varK + 1))
+	# 2 * paramHalf**2 / 9 never ends in .5, so Python's round matches Nyquist's here
+	varM = max(paramHalf, round(2 * paramHalf * paramHalf / 9))
+	# Binomial weights outward from the centre (= 1), mirrored to both sides:
+	# w[d+1] = w[d] * (m - d) / (m + d + 1); no factorials, so no overflow
+	varSide = [1.0]
+	for varD in range(paramHalf):
+		varSide.append(varSide[varD] * (varM - varD) / (varM + varD + 1))
+	varWeights = varSide[:0:-1] + varSide
 
 	varOut = []
 	for varI in range(paramNum):
